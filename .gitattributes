@@ -1,0 +1,11 @@
+# Force LF line endings for all text files.
+#
+# The repo builds inside Linux Docker containers (docker/ci-base.Dockerfile,
+# docker/selfhosted.Dockerfile, docker/dev.Dockerfile). Several build steps read
+# files via `$(cat ...)` (e.g. docker/ci-base.requirements.txt) or execute shell
+# scripts by shebang (tooling/*.sh, docker/*.sh). On a Windows checkout with
+# `core.autocrlf=true`, those files arrive with CRLF endings and break the build
+# (e.g. pipx fails to parse "apprise==1.12.0\r", and "#!/bin/sh\r" is a bad
+# interpreter). Pinning `eol=lf` keeps them safe regardless of the user's
+# core.autocrlf setting.
+* text=auto eol=lf
