@@ -25,8 +25,27 @@ defmodule Pinchflat.Settings.QueueHealthLive do
     <div class="rounded-xs border border-stroke bg-white px-5 py-5 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5 mb-6">
       <div class="flex justify-between items-center mb-4">
         <h3 class="text-lg font-semibold text-white">Queue Health</h3>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
           <span class="text-xs text-bodydark">Updated {format_datetime(@last_refreshed_at)}</span>
+          <.button
+            type="button"
+            color="bg-primary"
+            rounding="rounded-lg"
+            class="text-sm"
+            phx-click="drain_next"
+          >
+            <.icon name="hero-play" class="h-4 w-4 mr-1" /> Run Next Item
+          </.button>
+          <.button
+            type="button"
+            color={if @all_paused, do: "bg-meta-4", else: "bg-primary"}
+            rounding="rounded-lg"
+            class="text-sm"
+            phx-click={if @all_paused, do: "resume_all", else: "pause_all"}
+          >
+            <.icon name={if @all_paused, do: "hero-play", else: "hero-pause"} class="h-4 w-4 mr-1" />
+            {if @all_paused, do: "Resume All Queues", else: "Pause All Queues"}
+          </.button>
           <.button color="bg-primary" rounding="rounded-lg" class="text-sm" phx-click="refresh">
             <.icon name="hero-arrow-path" class="h-4 w-4 mr-1" /> Refresh
           </.button>
@@ -110,12 +129,48 @@ defmodule Pinchflat.Settings.QueueHealthLive do
     {:noreply, refresh_queue_data(socket)}
   end
 
+  def handle_event("pause_all", _params, socket) do
+    QueueDiagnostics.pause_all_queues()
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "All job queues are paused. Running jobs will finish, but no new jobs will start.")
+     |> refresh_queue_data()}
+  end
+
+  def handle_event("resume_all", _params, socket) do
+    QueueDiagnostics.resume_all_queues()
+
+    {:noreply, socket |> put_flash(:info, "All job queues resumed.") |> refresh_queue_data()}
+  end
+
+  def handle_event("drain_next", _params, socket) do
+    {kind, message} = drain_result_message(QueueDiagnostics.drain_next_job())
+
+    {:noreply, socket |> put_flash(kind, message) |> refresh_queue_data()}
+  end
+
   defp refresh_queue_data(socket) do
+    stats = QueueDiagnostics.get_all_queue_stats()
+
     queues =
-      Enum.map(QueueDiagnostics.get_all_queue_stats(), fn stats ->
+      Enum.map(stats, fn stats ->
         %{stats: stats, jobs: QueueDiagnostics.get_jobs_for_queue(stats.name, queue_job_limit())}
       end)
 
-    assign(socket, queues: queues, last_refreshed_at: DateTime.utc_now())
+    assign(socket,
+      queues: queues,
+      all_paused: stats != [] and Enum.all?(stats, & &1.paused),
+      last_refreshed_at: DateTime.utc_now()
+    )
+  end
+
+  defp drain_result_message(result) do
+    cond do
+      Map.get(result, :success, 0) > 0 -> {:info, "Ran the next queued job."}
+      Map.get(result, :failure, 0) > 0 -> {:error, "The next job ran but failed."}
+      Map.get(result, :discard, 0) > 0 -> {:error, "The next job ran and was discarded."}
+      true -> {:info, "No jobs are available to run."}
+    end
   end
 end

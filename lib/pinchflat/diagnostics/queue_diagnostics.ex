@@ -601,6 +601,47 @@ defmodule Pinchflat.Diagnostics.QueueDiagnostics do
   end
 
   @doc """
+  Pauses every job queue so no new jobs are picked up.
+
+  Jobs already running are allowed to finish; nothing is cancelled or lost. Call
+  `resume_all_queues/0` to resume processing. This is the same mechanism the
+  database-compaction and reconcile "quiet window" use internally.
+  """
+  def pause_all_queues do
+    Oban.pause_all_queues(Oban)
+  end
+
+  @doc """
+  Resumes every previously paused job queue.
+  """
+  def resume_all_queues do
+    Oban.resume_all_queues(Oban)
+  end
+
+  @doc """
+  Synchronously runs the next available job, one at a time.
+
+  Finds the next available job across all queues (in Oban's natural fetch order)
+  and drains a single job from that queue (`with_limit: 1`), using
+  `with_safety: false` so it also works while queues are paused — the primary
+  use case is stepping through a paused queue to observe each job's outcome
+  before running the next.
+
+  Returns Oban's drain result map (`:success`/`:failure`/`:discard`/`:cancelled`/
+  `:snoozed` counts) so callers can report what happened, or a zeroed result map
+  when no jobs are available.
+  """
+  def drain_next_job do
+    case next_available_job() do
+      nil ->
+        empty_drain_result()
+
+      %{queue: queue} ->
+        Oban.drain_queue(queue: queue, with_safety: false, with_limit: 1)
+    end
+  end
+
+  @doc """
   Returns summary statistics for the system.
   """
   def get_system_stats do
@@ -657,5 +698,22 @@ defmodule Pinchflat.Diagnostics.QueueDiagnostics do
 
   defp count_media_items do
     Repo.aggregate(Pinchflat.Media.MediaItem, :count)
+  end
+
+  # The next available job across all queues, ordered the same way Oban fetches
+  # jobs (priority, then scheduled_at, then id), so "run next item" drains the
+  # job that would naturally run next.
+  defp next_available_job do
+    from(j in Oban.Job,
+      where: j.state == "available",
+      order_by: [asc: j.priority, asc: j.scheduled_at, asc: j.id],
+      limit: 1,
+      select: %{queue: j.queue}
+    )
+    |> Repo.one()
+  end
+
+  defp empty_drain_result do
+    %{cancelled: 0, discard: 0, failure: 0, snoozed: 0, success: 0}
   end
 end

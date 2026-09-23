@@ -13,6 +13,13 @@ defmodule PinchflatWeb.Settings.QueueHealthLiveTest do
       assert html =~ "Refresh"
     end
 
+    test "renders the pause/resume and run-next controls", %{conn: conn} do
+      {:ok, _view, html} = live_isolated(conn, QueueHealthLive)
+
+      assert html =~ "Pause All Queues"
+      assert html =~ "Run Next Item"
+    end
+
     test "renders a card per configured queue", %{conn: conn} do
       original = Application.get_env(:pinchflat, Oban, [])
       on_exit(fn -> Application.put_env(:pinchflat, Oban, original) end)

@@ -141,19 +141,24 @@ defmodule Pinchflat.Media.MediaQuery do
   # MediaDownloadWorker job attached via a Task - i.e. a download is actually queued or
   # in flight for it. `pending/0` is only an eligibility predicate and says nothing about
   # whether a job exists, so this is what separates "queued for download" from
-  # "eligible but nothing scheduled yet". Kept as a self-contained EXISTS so it composes
-  # into `pending/0`-based queries without forcing an outer join.
+  # "eligible but nothing scheduled yet".
+  #
+  # Written as a non-correlated `IN (subquery)` rather than a correlated `EXISTS` so the
+  # "actively downloading media item" set is computed once instead of once per media item.
+  # With a large `tasks` table (many historical download tasks per item) a correlated
+  # EXISTS degrades into O(rows x tasks-per-row) index lookups — see the `pending/0`
+  # count/list queries that negate this predicate.
   def in_download_queue do
     dynamic(
       [mi],
       fragment(
         """
-        EXISTS (
-          SELECT 1 FROM tasks t
+        ? IN (
+          SELECT t.media_item_id FROM tasks t
           INNER JOIN oban_jobs j ON j.id = t.job_id
-          WHERE t.media_item_id = ?
-            AND j.worker LIKE '%.MediaDownloadWorker'
+          WHERE j.worker LIKE '%.MediaDownloadWorker'
             AND j.state IN ('available', 'scheduled', 'executing', 'retryable')
+            AND t.media_item_id IS NOT NULL
         )
         """,
         mi.id

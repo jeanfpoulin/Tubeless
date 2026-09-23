@@ -579,4 +579,35 @@ defmodule Pinchflat.Diagnostics.QueueDiagnosticsTest do
       assert QueueDiagnostics.count_orphaned_source_jobs() == 0
     end
   end
+
+  describe "drain_next_job/0" do
+    test "runs the next available job synchronously" do
+      {:ok, job} = Oban.insert(TestJobWorker.new(%{"id" => 1}))
+
+      result = QueueDiagnostics.drain_next_job()
+
+      assert result.success == 1
+      assert %{state: "completed"} = Repo.reload(job)
+    end
+
+    test "runs at most one job" do
+      {:ok, first} = Oban.insert(TestJobWorker.new(%{"id" => 1}))
+      {:ok, second} = Oban.insert(TestJobWorker.new(%{"id" => 2}))
+
+      assert QueueDiagnostics.drain_next_job().success == 1
+
+      assert Enum.sort([Repo.reload(first).state, Repo.reload(second).state]) == [
+               "available",
+               "completed"
+             ]
+    end
+
+    test "reports no work when the queues are empty" do
+      result = QueueDiagnostics.drain_next_job()
+
+      assert result.success == 0
+      assert result.failure == 0
+      assert result.discard == 0
+    end
+  end
 end
