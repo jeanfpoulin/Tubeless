@@ -50,6 +50,15 @@ defmodule Pinchflat.Diagnostics.DatabaseDiagnosticsTest do
   end
 
   describe "orphaned_task_count/0" do
+    setup do
+      # orphaned_task_count/0 caches via :persistent_term (a global term store
+      # that outlives the Ecto sandbox), so clear it so each test recomputes
+      # against its own sandboxed data.
+      :persistent_term.erase({Pinchflat.Diagnostics.DatabaseDiagnostics, :orphaned_task_count})
+
+      :ok
+    end
+
     test "returns 0 when all tasks have a job" do
       task_fixture()
 

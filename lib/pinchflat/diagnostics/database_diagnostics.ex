@@ -11,7 +11,6 @@ defmodule Pinchflat.Diagnostics.DatabaseDiagnostics do
   import Ecto.Query, warn: false
 
   alias Pinchflat.Repo
-  alias Pinchflat.Tasks.Task
   alias Pinchflat.Utils.NumberUtils
 
   # Sorted roughly by how interesting they are on a diagnostics page
@@ -20,6 +19,10 @@ defmodule Pinchflat.Diagnostics.DatabaseDiagnostics do
   # An integrity check reads every page of the database, which on weak hardware
   # with a large database is minutes rather than seconds
   @integrity_check_timeout :timer.minutes(30)
+
+  # Orphaned-task counting is cached for a short window (see orphaned_task_count/0).
+  @orphaned_task_count_ttl 5 * 60
+  @orphaned_task_count_cache_key {__MODULE__, :orphaned_task_count}
 
   @doc """
   Returns size and page statistics for the database.
@@ -65,15 +68,45 @@ defmodule Pinchflat.Diagnostics.DatabaseDiagnostics do
   foreign key cascades task deletion when jobs are pruned) — a non-zero value
   is a canary for records being left behind.
 
+  Written as a SQL `EXCEPT` set difference rather than a `LEFT JOIN ... WHERE
+  IS NULL` anti-join: the anti-join forces a nested loop of one primary-key
+  lookup per task, while `EXCEPT` runs a single merge/sort pass over the two
+  indexed columns.
+
+  The result is cached for `@orphaned_task_count_ttl` seconds because this is a
+  canary that only changes when jobs are pruned — recomputing it on every
+  diagnostics page load is a needless O(n) scan over a potentially large tasks
+  table.
+
   Returns non_neg_integer()
   """
   def orphaned_task_count do
-    from(t in Task,
-      left_join: j in Oban.Job,
-      on: t.job_id == j.id,
-      where: is_nil(j.id)
-    )
-    |> Repo.aggregate(:count)
+    case :persistent_term.get(@orphaned_task_count_cache_key, nil) do
+      {cached_at, count} when is_integer(count) ->
+        if DateTime.diff(DateTime.utc_now(), cached_at, :second) < @orphaned_task_count_ttl do
+          count
+        else
+          refresh_orphaned_task_count()
+        end
+
+      _ ->
+        refresh_orphaned_task_count()
+    end
+  end
+
+  defp refresh_orphaned_task_count do
+    %{rows: [[count]]} =
+      Repo.query!("""
+        SELECT count(*) FROM (
+          SELECT job_id FROM tasks
+          EXCEPT
+          SELECT id FROM oban_jobs
+        )
+      """)
+
+    :persistent_term.put(@orphaned_task_count_cache_key, {DateTime.utc_now(), count})
+
+    count
   end
 
   @doc """
