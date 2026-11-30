@@ -197,6 +197,14 @@ defmodule Pinchflat.Settings.MainSettingsLive do
         label="Ignore Unavailable Media"
         help="Mark members-only, private, and removed videos as skipped instead of repeatedly erroring. They stay in the database but won't be retried"
       />
+      <.input
+        id="setting_replace_unavailable_media"
+        name="setting[replace_unavailable_media]"
+        value={@replace_unavailable_media}
+        type="toggle"
+        label="Replace Unavailable Media"
+        help="When a video is unavailable on YouTube (common for YouTube Music playlists), search YouTube for a playable match with the same title and duration and download that instead. The original is marked as replaced"
+      />
     </form>
     """
   end
@@ -520,6 +528,7 @@ defmodule Pinchflat.Settings.MainSettingsLive do
       download_throughput_limit: setting.download_throughput_limit,
       restrict_filenames: setting.restrict_filenames,
       ignore_unavailable_media: setting.ignore_unavailable_media,
+      replace_unavailable_media: setting.replace_unavailable_media,
       database_maintenance_enabled: setting.database_maintenance_enabled,
       time_format: setting.time_format || "24h",
       table_density: setting.table_density || "compact",

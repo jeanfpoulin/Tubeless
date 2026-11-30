@@ -25,6 +25,7 @@ defmodule Pinchflat.Settings.Setting do
     :download_throughput_limit,
     :restrict_filenames,
     :ignore_unavailable_media,
+    :replace_unavailable_media,
     :database_maintenance_enabled,
     :podcast_url_base,
     :proxy_mode,
@@ -68,6 +69,7 @@ defmodule Pinchflat.Settings.Setting do
     field :download_throughput_limit, :string
     field :restrict_filenames, :boolean, default: false
     field :ignore_unavailable_media, :boolean, default: false
+    field :replace_unavailable_media, :boolean, default: false
     field :database_maintenance_enabled, :boolean, default: false
     # The public origin of the static file server hosting podcast exports
     # (eg: "http://pods.local"). Tubeless can't know this, so the user sets it

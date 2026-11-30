@@ -17,6 +17,7 @@ defmodule Pinchflat.Downloading.MediaDownloadWorker do
   alias Pinchflat.Media.FileSyncing
   alias Pinchflat.YtDlp.UnavailableMedia
   alias Pinchflat.Downloading.MediaDownloader
+  alias Pinchflat.Downloading.AlternativeMediaFinder
   alias Pinchflat.Podcasts.PodcastExportWorker
 
   alias Pinchflat.Lifecycle.UserScripts.CommandRunner, as: UserScriptRunner
@@ -53,8 +54,10 @@ defmodule Pinchflat.Downloading.MediaDownloadWorker do
 
     media_item = fetch_and_run_prevent_download_user_script(media_item_id)
 
+    replacement_allowed? = Map.get(args, "replacement_allowed", true)
+
     if should_download_media?(media_item, should_force, is_quality_upgrade) do
-      download_media_and_schedule_jobs(media_item, is_quality_upgrade, should_force)
+      download_media_and_schedule_jobs(media_item, is_quality_upgrade, should_force, replacement_allowed?)
     else
       :ok
     end
@@ -91,7 +94,7 @@ defmodule Pinchflat.Downloading.MediaDownloadWorker do
     Repo.preload(media_item, :source)
   end
 
-  defp download_media_and_schedule_jobs(media_item, is_quality_upgrade, should_force) do
+  defp download_media_and_schedule_jobs(media_item, is_quality_upgrade, should_force, replacement_allowed?) do
     overwrite_behaviour = if should_force || is_quality_upgrade, do: :force_overwrites, else: :no_force_overwrites
     override_opts = [overwrite_behaviour: overwrite_behaviour]
 
@@ -117,7 +120,20 @@ defmodule Pinchflat.Downloading.MediaDownloadWorker do
         {:ok, :non_retry}
 
       {:error, _error_atom, message} ->
-        maybe_ignore_unavailable_media(media_item, message)
+        maybe_replace_unavailable_media(media_item, message, replacement_allowed?)
+    end
+  end
+
+  # When the "replace unavailable media" setting is enabled, try to swap the item for a
+  # playable alternative on regular YouTube before falling back to the ignore/error paths.
+  defp maybe_replace_unavailable_media(media_item, message, replacement_allowed?) do
+    if replacement_allowed? && Settings.get!(:replace_unavailable_media) && UnavailableMedia.error?(message) do
+      case AlternativeMediaFinder.replace(media_item, UnavailableMedia.matched_reason(message)) do
+        {:ok, _replacement} -> {:ok, :non_retry}
+        :none -> maybe_ignore_unavailable_media(media_item, message)
+      end
+    else
+      maybe_ignore_unavailable_media(media_item, message)
     end
   end
 

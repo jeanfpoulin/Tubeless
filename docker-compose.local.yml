@@ -1,0 +1,5 @@
+services:
+  phx:
+    volumes:
+      - './tmp/pinchflat-config:/config'
+      - './tmp/pinchflat-downloads:/downloads'

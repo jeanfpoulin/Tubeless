@@ -282,6 +282,7 @@ reusing the same indexing output template. There's no file follower here — it'
 | `youtube_api_key`                  | Comma-separated YouTube Data API v3 keys; fast indexing uses these in round-robin. Without this, fast indexing falls back to RSS. |
 | `extractor_sleep_interval_seconds` | Delay between yt-dlp requests (rate limiting, default 0)                                                                          |
 | `ignore_unavailable_media`         | Mark members-only/private/removed videos as permanently unavailable instead of retrying                                           |
+| `replace_unavailable_media`        | When a video is unavailable, search regular YouTube for a playable match (same title, duration within 3s) and download that instead. Default off. See `Downloading.AlternativeMediaFinder` |
 
 ## Proxy Support
 
