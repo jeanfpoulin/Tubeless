@@ -18,6 +18,7 @@ defmodule Pinchflat.Downloading.MediaDownloadWorker do
   alias Pinchflat.YtDlp.UnavailableMedia
   alias Pinchflat.Downloading.MediaDownloader
   alias Pinchflat.Downloading.AlternativeMediaFinder
+  alias Pinchflat.Plex.Sync, as: Plex
   alias Pinchflat.Podcasts.PodcastExportWorker
 
   alias Pinchflat.Lifecycle.UserScripts.CommandRunner, as: UserScriptRunner
@@ -110,6 +111,9 @@ defmodule Pinchflat.Downloading.MediaDownloadWorker do
         run_user_script(:media_downloaded, updated_media_item)
         # A new/upgraded download changes the source's static podcast feed
         PodcastExportWorker.kickoff(media_item.source)
+        # Make the file show up in Plex, and keep playlist sources mirrored (both no-op when Plex is off)
+        Plex.kickoff_refresh(updated_media_item)
+        Plex.kickoff_playlist_sync(media_item.source)
 
         :ok
 

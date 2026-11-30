@@ -502,6 +502,36 @@ after an out-of-band `rebuild`, a fresh `sqlite3` connection reported `ok` while
 still reported `fts5: checksum mismatch`, and only a restart brought the in-app check back to
 green. This is the main practical reason to repair with the app stopped rather than underneath it.
 
+## Plex Integration
+
+Settings → Integrations has the Plex fields. Plex is off until **Plex Integration** is on and
+both the URL and token are set; the **Test** button next to the URL calls the server and reports
+the result.
+
+- **After each download** Tubeless asks Plex to scan that file's folder, so new music appears
+  without a full library scan. Scans are debounced (about 30 seconds) and only cover the affected
+  folder.
+- **Sync Playlists to Plex** mirrors each playlist source into a Plex playlist with the same name.
+  Tracks are matched by file path, so Plex must see the same files as Tubeless. Items Plex hasn't
+  scanned yet are left out until the next sync, and the job logs how many were not matched.
+- **Remove Songs No Longer in the Playlist** also removes songs from the Plex playlist when they
+  are gone from the source. Off by default, so the Plex playlist only grows unless you turn it on.
+- **Paths** are needed only when Plex mounts the music folder somewhere else. For example, with
+  Tubeless downloading to `/downloads/music` and Plex seeing `/media/music`, set the Tubeless path
+  to `/downloads/music` and the Plex path to `/media/music`.
+
+The Plex token is stored in the Tubeless database, so only enter it on a machine you control.
+
+| Setting                   | Description                                                       |
+| ------------------------- | ----------------------------------------------------------------- |
+| `plex_enabled`            | Turn the Plex integration on                                      |
+| `plex_url`                | Base URL of the Plex server, for example `http://plex.local:32400` |
+| `plex_token`              | Plex `X-Plex-Token`                                               |
+| `plex_local_path`         | Tubeless' music folder (path prefix); blank if the paths match    |
+| `plex_server_path`        | The same folder as Plex sees it (path prefix)                     |
+| `plex_sync_playlists`     | Mirror playlist sources into Plex playlists                       |
+| `plex_remove_stale`       | Also remove songs no longer in the source from the Plex playlist  |
+
 ## Misc
 
 ### yt-dlp known issues/faq

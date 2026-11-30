@@ -26,6 +26,13 @@ defmodule Pinchflat.Settings.Setting do
     :restrict_filenames,
     :ignore_unavailable_media,
     :replace_unavailable_media,
+    :plex_enabled,
+    :plex_url,
+    :plex_token,
+    :plex_local_path,
+    :plex_server_path,
+    :plex_sync_playlists,
+    :plex_remove_stale,
     :database_maintenance_enabled,
     :podcast_url_base,
     :proxy_mode,
@@ -70,6 +77,13 @@ defmodule Pinchflat.Settings.Setting do
     field :restrict_filenames, :boolean, default: false
     field :ignore_unavailable_media, :boolean, default: false
     field :replace_unavailable_media, :boolean, default: false
+    field :plex_enabled, :boolean, default: false
+    field :plex_url, :string
+    field :plex_token, :string
+    field :plex_local_path, :string
+    field :plex_server_path, :string
+    field :plex_sync_playlists, :boolean, default: false
+    field :plex_remove_stale, :boolean, default: false
     field :database_maintenance_enabled, :boolean, default: false
     # The public origin of the static file server hosting podcast exports
     # (eg: "http://pods.local"). Tubeless can't know this, so the user sets it

@@ -23,6 +23,7 @@ defmodule Pinchflat.Settings.MainSettingsLive do
 
   alias PinchflatWeb.Settings.SettingHTML
   alias Pinchflat.Settings
+  alias Pinchflat.Plex.Sync, as: Plex
   alias Pinchflat.Reconciliation
   alias Pinchflat.YtDlp.ReleaseLookup
   alias Pinchflat.YtDlp.UpdateWorker
@@ -258,6 +259,112 @@ defmodule Pinchflat.Settings.MainSettingsLive do
           <.saved_check show={saved_field?(@saved_field, :podcast_url_base)} />
         </:input_append>
       </.input>
+
+      <p class="text-sm mt-6 max-w-prose">
+        Plex: after each download Tubeless asks Plex to scan that folder, and playlist sources are
+        mirrored into Plex playlists. Tracks are matched by file path, so Plex must be able to see
+        the same files (see the path settings below if the folders are mounted at different paths)
+      </p>
+
+      <.input
+        type="toggle"
+        id="setting_plex_enabled"
+        name="setting[plex_enabled]"
+        value={@plex_enabled}
+        label="Plex Integration"
+        help="Refresh Plex's music library after downloads"
+      />
+
+      <.input
+        type="text"
+        id="setting_plex_url"
+        name="setting[plex_url]"
+        value={@plex_url}
+        errors={@errors[:plex_url] || []}
+        label="Plex URL"
+        placeholder="http://plex.local:32400"
+        inputclass="font-mono text-sm mr-4"
+        phx-debounce="blur"
+      >
+        <:input_append>
+          <.saved_check show={saved_field?(@saved_field, :plex_url)} />
+          <.icon_button
+            icon_name={@plex_icon}
+            class="h-12 w-12 disabled:opacity-50 disabled:cursor-not-allowed"
+            phx-click="send_plex_test"
+            tooltip={@plex_tooltip}
+            disabled={blank?(@plex_url)}
+          />
+        </:input_append>
+      </.input>
+
+      <.input
+        type="text"
+        id="setting_plex_token"
+        name="setting[plex_token]"
+        value={@plex_token}
+        errors={@errors[:plex_token] || []}
+        label="Plex Token"
+        help="Your X-Plex-Token. Stored in Tubeless' database, so only enter it on a machine you control"
+        inputclass="font-mono text-sm mr-4"
+        phx-debounce="blur"
+      >
+        <:input_append>
+          <.saved_check show={saved_field?(@saved_field, :plex_token)} />
+        </:input_append>
+      </.input>
+
+      <.input
+        type="text"
+        id="setting_plex_local_path"
+        name="setting[plex_local_path]"
+        value={@plex_local_path}
+        errors={@errors[:plex_local_path] || []}
+        label="Tubeless Music Path"
+        placeholder="/downloads/music"
+        help="The folder Tubeless downloads music into. Leave blank if Plex sees the same path"
+        inputclass="font-mono text-sm mr-4"
+        phx-debounce="blur"
+      >
+        <:input_append>
+          <.saved_check show={saved_field?(@saved_field, :plex_local_path)} />
+        </:input_append>
+      </.input>
+
+      <.input
+        type="text"
+        id="setting_plex_server_path"
+        name="setting[plex_server_path]"
+        value={@plex_server_path}
+        errors={@errors[:plex_server_path] || []}
+        label="Plex Music Path"
+        placeholder="/media/music"
+        help="The same folder as Plex sees it. Leave blank if it matches the path above"
+        inputclass="font-mono text-sm mr-4"
+        phx-debounce="blur"
+      >
+        <:input_append>
+          <.saved_check show={saved_field?(@saved_field, :plex_server_path)} />
+        </:input_append>
+      </.input>
+
+      <.input
+        type="toggle"
+        id="setting_plex_sync_playlists"
+        name="setting[plex_sync_playlists]"
+        value={@plex_sync_playlists}
+        label="Sync Playlists to Plex"
+        help="Mirror each playlist source into a Plex playlist of the same name after downloads"
+      />
+
+      <.input
+        type="toggle"
+        id="setting_plex_remove_stale"
+        name="setting[plex_remove_stale]"
+        value={@plex_remove_stale}
+        label="Remove Songs No Longer in the Playlist"
+        help="When syncing, also remove songs from the Plex playlist that were removed from the source. Off keeps them"
+      />
     </form>
     """
   end
@@ -387,7 +494,9 @@ defmodule Pinchflat.Settings.MainSettingsLive do
         api_icon: "hero-play",
         api_tooltip: "Test API Key",
         version_icon: "hero-beaker",
-        version_tooltip: "Check availability"
+        version_tooltip: "Check availability",
+        plex_icon: "hero-arrow-path",
+        plex_tooltip: "Test Plex Connection"
       })
       |> assign_values(Settings.record())
 
@@ -452,6 +561,21 @@ defmodule Pinchflat.Settings.MainSettingsLive do
   end
 
   def handle_info(:reset_saved, socket), do: {:noreply, assign(socket, saved_field: nil)}
+
+  def handle_event("send_plex_test", _params, socket) do
+    {icon, tooltip} =
+      case Plex.test_connection() do
+        :ok -> {"hero-check", "Connected!"}
+        {:error, reason} -> {"hero-x-mark", reason}
+      end
+
+    Process.send_after(self(), :reset_plex_icon, 4_000)
+    {:noreply, assign(socket, %{plex_icon: icon, plex_tooltip: tooltip})}
+  end
+
+  def handle_info(:reset_plex_icon, socket) do
+    {:noreply, assign(socket, %{plex_icon: "hero-arrow-path", plex_tooltip: "Test Plex Connection"})}
+  end
 
   def handle_info(:reset_apprise_icon, socket) do
     {:noreply, assign(socket, %{apprise_icon: "hero-paper-airplane", apprise_tooltip: "Send Test"})}
@@ -535,6 +659,13 @@ defmodule Pinchflat.Settings.MainSettingsLive do
       yt_dlp_update_policy: setting.yt_dlp_update_policy || "stable",
       yt_dlp_pinned_version: setting.yt_dlp_pinned_version,
       podcast_url_base: setting.podcast_url_base,
+      plex_enabled: setting.plex_enabled,
+      plex_url: setting.plex_url,
+      plex_token: setting.plex_token,
+      plex_local_path: setting.plex_local_path,
+      plex_server_path: setting.plex_server_path,
+      plex_sync_playlists: setting.plex_sync_playlists,
+      plex_remove_stale: setting.plex_remove_stale,
       video_codec_preference: setting.video_codec_preference,
       audio_codec_preference: setting.audio_codec_preference
     })

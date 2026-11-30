@@ -16,6 +16,9 @@ Application.put_env(:pinchflat, :youtube_api, YoutubeApiMock)
 Mox.defmock(DiskSpaceCheckerMock, for: Pinchflat.Diagnostics.DiskSpaceBehaviour)
 Application.put_env(:pinchflat, :disk_space_checker, DiskSpaceCheckerMock)
 
+Mox.defmock(PlexClientMock, for: Pinchflat.Plex.Client)
+Application.put_env(:pinchflat, :plex_client, PlexClientMock)
+
 ExUnit.start()
 Ecto.Adapters.SQL.Sandbox.mode(Pinchflat.Repo, :manual)
 Faker.start()
