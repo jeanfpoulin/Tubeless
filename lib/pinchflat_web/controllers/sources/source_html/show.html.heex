@@ -163,6 +163,36 @@
   <.subtle_link href={~p"/settings"}>Podcast URL Base setting</.subtle_link>
   is not set — its feed, cover, and OPML files won't be generated until it is.
 </div>
+<form
+  :if={@source.download_media}
+  method="post"
+  action={~p"/sources/#{@source}/add_media"}
+  class="mb-6 rounded-xs border border-stroke bg-white px-5 py-4 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5"
+>
+  <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+  <label for="add-media-url" class="text-sm font-medium text-black dark:text-white">Add a video to the queue</label>
+  <div class="mt-2 flex flex-col gap-3 sm:flex-row">
+    <input
+      id="add-media-url"
+      type="text"
+      name="url"
+      required
+      autocomplete="off"
+      placeholder="Paste a YouTube or YouTube Music link"
+      class="w-full rounded-lg border-[1.5px] border-stroke bg-transparent px-4 py-2.5 text-black outline-none focus:border-primary dark:border-form-strokedark dark:text-white"
+    />
+    <button
+      type="submit"
+      class="rounded-lg bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90"
+    >
+      Add to queue
+    </button>
+  </div>
+  <p class="mt-2 text-sm text-bodydark">
+    Works with watch, Shorts, and youtu.be links from YouTube and YouTube Music.
+  </p>
+</form>
+
 <div class="rounded-xs border border-stroke bg-white px-5 py-5 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5">
   <div class="max-w-full">
     <% activity_entries = Enum.map(@activity, &activity_entry/1) %>

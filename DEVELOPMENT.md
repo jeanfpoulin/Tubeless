@@ -502,6 +502,20 @@ after an out-of-band `rebuild`, a fresh `sqlite3` connection reported `ok` while
 still reported `fts5: checksum mismatch`, and only a restart brought the in-app check back to
 green. This is the main practical reason to repair with the app stopped rather than underneath it.
 
+## Adding a Single Video by Link
+
+Each source page has an **Add to queue** box (shown when the source downloads media) for
+one video. Paste a YouTube or YouTube Music link (`watch`, `youtu.be`, Shorts, live, or embed)
+and Tubeless looks the video up with yt-dlp, stores it on that source, and queues the download.
+Playlist and other extra parameters in the link are ignored, and a bare 11-character video ID
+also works.
+
+- A video that's already downloaded is reported as such and isn't queued again.
+- A video the source would skip (prevented, culled, unavailable, or filtered out by the
+  profile) is refused with a message.
+- Paused sources refuse the request with a message, like the other actions that enqueue work.
+- Implemented by `Pinchflat.Downloading.ManualDownload` (`lib/pinchflat/downloading/manual_download.ex`).
+
 ## Plex Integration
 
 Settings → Integrations has the Plex fields. Plex is off until **Plex Integration** is on and
@@ -516,6 +530,10 @@ the result.
   scanned yet are left out until the next sync, and the job logs how many were not matched.
 - **Remove Songs No Longer in the Playlist** also removes songs from the Plex playlist when they
   are gone from the source. Off by default, so the Plex playlist only grows unless you turn it on.
+- **Manual sync** — the source's Actions menu has **Sync to Plex now**, which asks Plex to scan the
+  folders holding that source's downloads and queues its playlist sync. **Sync all to Plex**, under
+  the Plex fields in Settings, does this for every source. Neither downloads anything, so they're the
+  way to bring songs downloaded before Plex was set up into the library and playlists.
 - **Paths** are needed only when Plex mounts the music folder somewhere else. For example, with
   Tubeless downloading to `/downloads/music` and Plex seeing `/media/music`, set the Tubeless path
   to `/downloads/music` and the Plex path to `/media/music`.

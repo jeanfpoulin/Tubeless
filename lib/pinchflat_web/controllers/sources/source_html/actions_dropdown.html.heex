@@ -57,6 +57,23 @@
       confirm="Re-download all currently downloaded media items? This doesn't upgrade your media, but re-fetches files if your settings have changed. This isn't normally needed."
     />
 
+    <div :if={Pinchflat.Plex.Sync.enabled?()} class="my-2 h-px bg-bodydark2/30"></div>
+    <p
+      :if={Pinchflat.Plex.Sync.enabled?()}
+      class="px-4 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-bodydark2"
+    >
+      Plex
+    </p>
+    <.action_item
+      :if={Pinchflat.Plex.Sync.enabled?()}
+      href={~p"/sources/#{@source}/plex_sync"}
+      method="post"
+      icon="hero-arrow-path"
+      title="Sync to Plex now"
+      description="Scan this source's folders and update its playlist in Plex"
+      confirm="Ask Plex to scan this source's folders now? Nothing is downloaded."
+    />
+
     <div class="my-2 h-px bg-bodydark2/30"></div>
     <p class="px-4 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-bodydark2">Files</p>
     <.action_item

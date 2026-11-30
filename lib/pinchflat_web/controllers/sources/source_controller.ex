@@ -11,6 +11,8 @@ defmodule PinchflatWeb.Sources.SourceController do
   alias Pinchflat.Media.FileSyncingWorker
   alias Pinchflat.Sources.SourceDeletionWorker
   alias Pinchflat.Downloading.DownloadingHelpers
+  alias Pinchflat.Downloading.ManualDownload
+  alias Pinchflat.Plex.Sync, as: PlexSync
   alias Pinchflat.SlowIndexing.SlowIndexingHelpers
   alias Pinchflat.Metadata.SourceMetadataStorageWorker
 
@@ -161,6 +163,53 @@ defmodule PinchflatWeb.Sources.SourceController do
       &DownloadingHelpers.kickoff_redownload_for_existing_media/1,
       require_enabled: true
     )
+  end
+
+  def plex_sync(conn, %{"source_id" => id}) do
+    source = Sources.get_source!(id)
+
+    {level, flash} =
+      case PlexSync.sync_source_now(source) do
+        {:ok, %{folders: folders, playlist: playlist?}} ->
+          {:info, plex_sync_message(folders, playlist?)}
+
+        {:error, message} ->
+          {:error, message}
+      end
+
+    conn
+    |> put_flash(level, flash)
+    |> redirect(to: ~p"/sources/#{source}")
+  end
+
+  defp plex_sync_message(folders, playlist?) do
+    folder_text = "Queued a Plex sync for #{folders} #{if folders == 1, do: "folder", else: "folders"}"
+
+    if playlist?,
+      do: "#{folder_text} and the playlist.",
+      else: "#{folder_text}."
+  end
+
+  def add_media(conn, %{"source_id" => id} = params) do
+    source = Sources.get_source!(id)
+    input = params["url"] || ""
+
+    # Like the other actions that enqueue work, this refuses to run on a paused source
+    # so the "Paused" state can't be undone by adding a video.
+    {level, flash} =
+      if source.enabled do
+        case ManualDownload.add(source, input) do
+          {:ok, media_item, :queued} -> {:info, "Queued \"#{media_item.title}\" for download."}
+          {:ok, media_item, :already_downloaded} -> {:info, "\"#{media_item.title}\" is already downloaded."}
+          {:error, message} -> {:error, message}
+        end
+      else
+        {:error, "Resume this source before adding videos to its queue."}
+      end
+
+    conn
+    |> put_flash(level, flash)
+    |> redirect(to: ~p"/sources/#{source}")
   end
 
   @image_types %{"banner" => :banner, "poster" => :poster, "fanart" => :fanart}

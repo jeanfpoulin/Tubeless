@@ -365,6 +365,18 @@ defmodule Pinchflat.Settings.MainSettingsLive do
         label="Remove Songs No Longer in the Playlist"
         help="When syncing, also remove songs from the Plex playlist that were removed from the source. Off keeps them"
       />
+
+      <div class="mt-6 flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          phx-click="sync_all_plex"
+          disabled={!@plex_enabled}
+          class="rounded-lg bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Sync all to Plex
+        </button>
+        <p :if={@plex_sync_message} class="text-sm text-bodydark">{@plex_sync_message}</p>
+      </div>
     </form>
     """
   end
@@ -496,7 +508,8 @@ defmodule Pinchflat.Settings.MainSettingsLive do
         version_icon: "hero-beaker",
         version_tooltip: "Check availability",
         plex_icon: "hero-arrow-path",
-        plex_tooltip: "Test Plex Connection"
+        plex_tooltip: "Test Plex Connection",
+        plex_sync_message: nil
       })
       |> assign_values(Settings.record())
 
@@ -560,7 +573,17 @@ defmodule Pinchflat.Settings.MainSettingsLive do
     end
   end
 
-  def handle_info(:reset_saved, socket), do: {:noreply, assign(socket, saved_field: nil)}
+  def handle_event("sync_all_plex", _params, socket) do
+    message =
+      case Plex.sync_all_now() do
+        {:ok, 1} -> "Queued a Plex sync for 1 source."
+        {:ok, count} -> "Queued a Plex sync for #{count} sources."
+        {:error, reason} -> reason
+      end
+
+    Process.send_after(self(), :reset_plex_sync_message, 6_000)
+    {:noreply, assign(socket, plex_sync_message: message)}
+  end
 
   def handle_event("send_plex_test", _params, socket) do
     {icon, tooltip} =
@@ -573,8 +596,14 @@ defmodule Pinchflat.Settings.MainSettingsLive do
     {:noreply, assign(socket, %{plex_icon: icon, plex_tooltip: tooltip})}
   end
 
+  def handle_info(:reset_saved, socket), do: {:noreply, assign(socket, saved_field: nil)}
+
   def handle_info(:reset_plex_icon, socket) do
     {:noreply, assign(socket, %{plex_icon: "hero-arrow-path", plex_tooltip: "Test Plex Connection"})}
+  end
+
+  def handle_info(:reset_plex_sync_message, socket) do
+    {:noreply, assign(socket, plex_sync_message: nil)}
   end
 
   def handle_info(:reset_apprise_icon, socket) do

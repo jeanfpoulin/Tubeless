@@ -14,6 +14,7 @@ defmodule PinchflatWeb.SourceControllerTest do
   alias Pinchflat.Downloading.MediaDownloadWorker
   alias Pinchflat.Metadata.SourceMetadataStorageWorker
   alias Pinchflat.SlowIndexing.MediaCollectionIndexingWorker
+  alias Pinchflat.Plex.SourceSyncWorker
 
   setup do
     media_profile = media_profile_fixture()
@@ -500,6 +501,74 @@ defmodule PinchflatWeb.SourceControllerTest do
       delete(conn, ~p"/sources/#{source}?delete_files=true")
 
       assert [%{args: %{"delete_files" => true}}] = all_enqueued(worker: SourceDeletionWorker)
+    end
+  end
+
+  describe "add_media" do
+    test "queues the linked video and flashes the result", %{conn: conn} do
+      source = source_fixture(%{download_media: true})
+
+      Mox.expect(YtDlpRunnerMock, :run, fn _url, :get_media_attributes, _opts, _ot, _addl ->
+        {:ok,
+         Phoenix.json_library().encode!(%{
+           id: "aaaaaaaaaaa",
+           title: "Fake Song",
+           original_url: "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+           live_status: "not_live",
+           aspect_ratio: 1.67,
+           duration: 200.0,
+           upload_date: "20210101",
+           timestamp: 1_600_000_000
+         })}
+      end)
+
+      conn =
+        post(conn, ~p"/sources/#{source.id}/add_media", %{"url" => "https://music.youtube.com/watch?v=aaaaaaaaaaa"})
+
+      assert redirected_to(conn) == ~p"/sources/#{source.id}"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Queued \"Fake Song\""
+      assert [_] = all_enqueued(worker: MediaDownloadWorker)
+    end
+
+    test "shows an error for a link that isn't a YouTube video", %{conn: conn} do
+      source = source_fixture(%{download_media: true})
+
+      conn = post(conn, ~p"/sources/#{source.id}/add_media", %{"url" => "not a link"})
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "That doesn't look like a YouTube video link."
+      assert [] = all_enqueued(worker: MediaDownloadWorker)
+    end
+
+    test "refuses to queue on a paused source", %{conn: conn} do
+      source = source_fixture(%{download_media: true, enabled: false})
+
+      conn = post(conn, ~p"/sources/#{source.id}/add_media", %{"url" => "https://youtu.be/aaaaaaaaaaa"})
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Resume this source"
+      assert [] = all_enqueued(worker: MediaDownloadWorker)
+    end
+  end
+
+  describe "plex_sync" do
+    test "explains that Plex must be turned on when it isn't", %{conn: conn} do
+      source = source_fixture()
+
+      conn = post(conn, ~p"/sources/#{source.id}/plex_sync")
+
+      assert redirected_to(conn) == ~p"/sources/#{source.id}"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Turn on the Plex integration first"
+    end
+
+    test "queues the Plex sync when Plex is on", %{conn: conn} do
+      Settings.set(plex_enabled: true)
+      Settings.set(plex_url: "http://plex.test:32400")
+      Settings.set(plex_token: "test-token")
+      source = source_fixture(%{collection_type: :channel})
+
+      conn = post(conn, ~p"/sources/#{source.id}/plex_sync")
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Queued a Plex sync for 0 folders."
+      assert [_] = all_enqueued(worker: SourceSyncWorker)
     end
   end
 

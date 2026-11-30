@@ -75,6 +75,8 @@ defmodule PinchflatWeb.Router do
     resources "/sources", Sources.SourceController do
       post "/force_download_pending", Sources.SourceController, :force_download_pending
       post "/force_redownload", Sources.SourceController, :force_redownload
+      post "/add_media", Sources.SourceController, :add_media
+      post "/plex_sync", Sources.SourceController, :plex_sync
       get "/image/:image_type", Sources.SourceController, :image
       post "/toggle_enabled", Sources.SourceController, :toggle_enabled
       post "/check_for_new_videos", Sources.SourceController, :check_for_new_videos

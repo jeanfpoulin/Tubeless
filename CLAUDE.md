@@ -76,6 +76,8 @@ Two top-level entities drive everything:
 - **`MediaItem`** (`lib/pinchflat/media/`) — a single video/audio item belonging to a Source. Tracks download state, file paths, metadata.
 - **`MediaProfile`** (`lib/pinchflat/profiles/`) — reusable settings for how to download (format, quality, naming, Shorts/livestream rules, SponsorBlock, etc.).
 
+Single videos can be added by link from a source page (`Downloading.ManualDownload`, the `add_media` action on `SourceController`). The link's video ID is looked up with yt-dlp, the item is upserted onto the source, and the download is queued through `DownloadingHelpers.kickoff_download_if_pending/1`. Paused sources refuse it, the same as the other actions that enqueue work.
+
 ### Background job system
 
 All async work is done through **Oban** jobs. There's a thin wrapper called **`Task`** (`lib/pinchflat/tasks/`) that links an `Oban.Job` to either a `Source` or `MediaItem`. Use `Tasks.create_job_with_task/2` when scheduling work — it handles deduplication and the task record atomically.

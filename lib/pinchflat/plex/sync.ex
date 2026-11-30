@@ -16,6 +16,8 @@ defmodule Pinchflat.Plex.Sync do
 
   import Ecto.Query, warn: false
 
+  require Logger
+
   alias Pinchflat.Repo
   alias Pinchflat.Settings
   alias Pinchflat.Media.MediaItem
@@ -25,6 +27,7 @@ defmodule Pinchflat.Plex.Sync do
   alias Pinchflat.Plex.SyncPlan
   alias Pinchflat.Plex.PlaylistSyncWorker
   alias Pinchflat.Plex.RefreshWorker
+  alias Pinchflat.Plex.SourceSyncWorker
 
   # Coalesces bursts of downloads into one run. Same idea as PodcastExportWorker.
   @debounce_seconds 30
@@ -66,6 +69,85 @@ defmodule Pinchflat.Plex.Sync do
   end
 
   def kickoff_playlist_sync(_source), do: :ok
+
+  @doc """
+  Queues one job that scans every folder holding this source's downloads, and mirrors the
+  source's playlist when it is a playlist and playlist sync is on. Nothing is downloaded.
+  The work runs in the background (see `Pinchflat.Plex.SourceSyncWorker`).
+
+  Returns {:ok, %{folders: n, playlist: boolean}} | {:error, String.t()}
+  """
+  def sync_source_now(%Source{} = source) do
+    if enabled?() do
+      %{source_id: source.id}
+      |> SourceSyncWorker.new(unique: @unique)
+      |> Oban.insert()
+
+      {:ok, %{folders: length(downloaded_directories(source)), playlist: playlist_sync?(source)}}
+    else
+      {:error, "Turn on the Plex integration first"}
+    end
+  end
+
+  @doc """
+  Queues one job that runs the manual sync for every source.
+
+  Returns {:ok, source_count} | {:error, String.t()}
+  """
+  def sync_all_now do
+    if enabled?() do
+      %{all: true}
+      |> SourceSyncWorker.new(unique: @unique)
+      |> Oban.insert()
+
+      {:ok, Repo.aggregate(Source, :count)}
+    else
+      {:error, "Turn on the Plex integration first"}
+    end
+  end
+
+  @doc """
+  Does the work of a manual sync for one source, inside the background job. Scans each folder
+  (continuing past a failed one), then mirrors the playlist when it applies.
+
+  Returns :ok | {:error, String.t()}
+  """
+  def run_source_sync(%Source{} = source) do
+    scan_results =
+      source
+      |> downloaded_directories()
+      |> Enum.map(&refresh_directory/1)
+
+    playlist_result =
+      if playlist_sync?(source) do
+        case sync_playlist(source) do
+          {:ok, summary} ->
+            Logger.info("Plex playlist sync for source ##{source.id}: #{inspect(Map.delete(summary, :unmatched))}")
+            :ok
+
+          {:error, _} = error ->
+            error
+        end
+      else
+        :ok
+      end
+
+    Enum.find([playlist_result | scan_results], :ok, &match?({:error, _}, &1))
+  end
+
+  defp playlist_sync?(%Source{collection_type: :playlist}), do: Settings.get!(:plex_sync_playlists) == true
+  defp playlist_sync?(_source), do: false
+
+  defp downloaded_directories(%Source{id: source_id}) do
+    Repo.all(
+      from(mi in MediaItem,
+        where: mi.source_id == ^source_id and not is_nil(mi.media_filepath),
+        select: mi.media_filepath
+      )
+    )
+    |> Enum.map(&Path.dirname/1)
+    |> Enum.uniq()
+  end
 
   @doc """
   Checks that the configured Plex server answers. Used by the Settings Test button.
