@@ -61,8 +61,10 @@ defmodule Pinchflat.Downloading.AlternativeMediaFinder do
         {:ok, replacement} = create_replacement(media_item, candidate)
         mark_original_replaced(media_item, replacement, reason)
 
-        Logger.info("Replaced unavailable media item ##{media_item.id} (#{media_item.media_id}) " <>
-                      "with ##{replacement.id} (#{replacement.media_id})")
+        Logger.info(
+          "Replaced unavailable media item ##{media_item.id} (#{media_item.media_id}) " <>
+            "with ##{replacement.id} (#{replacement.media_id})"
+        )
 
         # The replacement is a regular item, so it downloads like any other. It is
         # enqueued with `replacement_allowed: false` so that, if it also turns out to
@@ -171,7 +173,13 @@ defmodule Pinchflat.Downloading.AlternativeMediaFinder do
 
   defp create_replacement(%MediaItem{} = original, %YtDlpMedia{} = candidate) do
     # Keep the playlist position so the replacement sorts where the original did.
-    candidate = %{candidate | playlist_index: original.playlist_index}
+    # Search results don't always carry an upload date, which media items require,
+    # so fall back to the original's (it's the same song, uploaded again).
+    candidate = %{
+      candidate
+      | playlist_index: original.playlist_index,
+        uploaded_at: candidate.uploaded_at || original.uploaded_at
+    }
     {:ok, _} = Media.create_media_item_from_backend_attrs(original.source, candidate)
   end
 

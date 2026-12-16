@@ -277,11 +277,11 @@ reusing the same indexing output template. There's no file follower here — it'
 
 ### Global Indexing Settings
 
-| Setting                            | Description                                                                                                                       |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `youtube_api_key`                  | Comma-separated YouTube Data API v3 keys; fast indexing uses these in round-robin. Without this, fast indexing falls back to RSS. |
-| `extractor_sleep_interval_seconds` | Delay between yt-dlp requests (rate limiting, default 0)                                                                          |
-| `ignore_unavailable_media`         | Mark members-only/private/removed videos as permanently unavailable instead of retrying                                           |
+| Setting                            | Description                                                                                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `youtube_api_key`                  | Comma-separated YouTube Data API v3 keys; fast indexing uses these in round-robin. Without this, fast indexing falls back to RSS.                                                          |
+| `extractor_sleep_interval_seconds` | Delay between yt-dlp requests (rate limiting, default 0)                                                                                                                                   |
+| `ignore_unavailable_media`         | Mark members-only/private/removed videos as permanently unavailable instead of retrying                                                                                                    |
 | `replace_unavailable_media`        | When a video is unavailable, search regular YouTube for a playable match (same title, duration within 3s) and download that instead. Default off. See `Downloading.AlternativeMediaFinder` |
 
 ## Proxy Support
@@ -549,15 +549,15 @@ the result.
 
 The Plex token is stored in the Tubeless database, so only enter it on a machine you control.
 
-| Setting                   | Description                                                       |
-| ------------------------- | ----------------------------------------------------------------- |
-| `plex_enabled`            | Turn the Plex integration on                                      |
-| `plex_url`                | Base URL of the Plex server, for example `http://plex.local:32400` |
-| `plex_token`              | Plex `X-Plex-Token`                                               |
-| `plex_local_path`         | Tubeless' music folder (path prefix); blank if the paths match    |
-| `plex_server_path`        | The same folder as Plex sees it (path prefix)                     |
-| `plex_sync_playlists`     | Mirror playlist sources into Plex playlists                       |
-| `plex_remove_stale`       | Also remove songs no longer in the source from the Plex playlist  |
+| Setting               | Description                                                        |
+| --------------------- | ------------------------------------------------------------------ |
+| `plex_enabled`        | Turn the Plex integration on                                       |
+| `plex_url`            | Base URL of the Plex server, for example `http://plex.local:32400` |
+| `plex_token`          | Plex `X-Plex-Token`                                                |
+| `plex_local_path`     | Tubeless' music folder (path prefix); blank if the paths match     |
+| `plex_server_path`    | The same folder as Plex sees it (path prefix)                      |
+| `plex_sync_playlists` | Mirror playlist sources into Plex playlists                        |
+| `plex_remove_stale`   | Also remove songs no longer in the source from the Plex playlist   |
 
 ## Misc
 
