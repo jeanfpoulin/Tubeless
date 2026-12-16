@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/jeanfpoulin/Tubeless/compare/v0.0.1...v0.6.0) (2026-12-16)
+
+
+### Chores
+
+* release 0.6.0 ([214fe89](https://github.com/jeanfpoulin/Tubeless/commit/214fe899577cee2534b354785c3d50df35cfcfda))
+
 ## [0.0.1](https://github.com/jeanfpoulin/Tubeless/compare/v0.5.0...v0.0.1) (2026-12-16)
 
 
