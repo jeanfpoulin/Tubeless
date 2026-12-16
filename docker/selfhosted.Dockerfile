@@ -95,7 +95,16 @@ RUN apt-get update -y && \
       zstd && \
     # Install Deno - required for YouTube downloads (See yt-dlp#14404). Pinned to
     # match ci-base via DENO_VERSION above.
-    curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- ${DENO_VERSION} -y --no-modify-path && \
+    # Unpacked straight from the release zip rather than via deno.land/install.sh: the
+    # installer runs the new binary for shell setup, and Deno crashes with "Illegal
+    # instruction" under the QEMU emulation used to build the arm64 image.
+    export DENO_TARGET=$(case ${TARGETPLATFORM:-linux/amd64} in \
+    "linux/arm64") echo "aarch64-unknown-linux-gnu" ;; \
+    *)             echo "x86_64-unknown-linux-gnu"  ;; esac) && \
+    curl -fsSL "https://github.com/denoland/deno/releases/download/${DENO_VERSION}/deno-${DENO_TARGET}.zip" -o /tmp/deno.zip && \
+    unzip -o /tmp/deno.zip -d /usr/local/bin && \
+    chmod a+rx /usr/local/bin/deno && \
+    rm /tmp/deno.zip && \
     # Apprise (version pinned in docker/ci-base.requirements.txt, managed by Renovate)
     export PIPX_HOME=/opt/pipx && \
     export PIPX_BIN_DIR=/usr/local/bin && \
@@ -106,9 +115,12 @@ RUN apt-get update -y && \
     "linux/amd64")   echo "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"   ;; \
     "linux/arm64")   echo "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64" ;; \
     *)               echo "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"        ;; esac) && \
-    curl -L ${YT_DLP_DOWNLOAD} -o /usr/local/bin/yt-dlp && \
+    # -f fails the build on an HTTP error instead of saving the error page as the binary.
+    # No `yt-dlp -U` here: this is already the latest release, and the self-update check
+    # calls the GitHub API, which rate-limits shared CI runners and fails the build.
+    curl -fL ${YT_DLP_DOWNLOAD} -o /usr/local/bin/yt-dlp && \
     chmod a+rx /usr/local/bin/yt-dlp && \
-    yt-dlp -U && \
+    yt-dlp --version && \
     # Set the locale
     sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen && locale-gen && \
     # Clean up

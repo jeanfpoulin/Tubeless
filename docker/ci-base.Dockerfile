@@ -77,7 +77,16 @@ RUN npm install -g yarn
 RUN mix local.hex --force && \
     mix local.rebar --force
   # Install Deno - required for YouTube downloads (See yt-dlp#14404)
-RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s -- ${DENO_VERSION} -y --no-modify-path && \
+  # Unpacked straight from the release zip rather than via deno.land/install.sh: the
+  # installer runs the new binary for shell setup, and Deno crashes with "Illegal
+  # instruction" under the QEMU emulation used to build the arm64 image.
+RUN export DENO_TARGET=$(case ${TARGETPLATFORM:-linux/amd64} in \
+  "linux/arm64") echo "aarch64-unknown-linux-gnu" ;; \
+  *)             echo "x86_64-unknown-linux-gnu"  ;; esac) && \
+  curl -fsSL "https://github.com/denoland/deno/releases/download/${DENO_VERSION}/deno-${DENO_TARGET}.zip" -o /tmp/deno.zip && \
+  unzip -o /tmp/deno.zip -d /usr/local/bin && \
+  chmod a+rx /usr/local/bin/deno && \
+  rm /tmp/deno.zip && \
   # Download yt-dlp (pinned to latest at base image build time)
   export YT_DLP_DOWNLOAD=$(case ${TARGETPLATFORM:-linux/amd64} in \
   "linux/amd64")   echo "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"   ;; \
