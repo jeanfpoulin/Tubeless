@@ -180,6 +180,7 @@ defmodule Pinchflat.Downloading.AlternativeMediaFinder do
       | playlist_index: original.playlist_index,
         uploaded_at: candidate.uploaded_at || original.uploaded_at
     }
+
     {:ok, _} = Media.create_media_item_from_backend_attrs(original.source, candidate)
   end
 
