@@ -56,6 +56,7 @@ defmodule PinchflatWeb.Router do
     get "/settings/proxy-file", Settings.SettingController, :download_proxy_file
     get "/download_logs", Settings.SettingController, :download_logs
 
+    get "/unavailable", MediaItems.UnavailableMediaController, :index
     get "/reconciliation", Settings.ReconciliationController, :show
     post "/reconciliation", Settings.ReconciliationController, :build
     post "/reconciliation/apply/:plan_id", Settings.ReconciliationController, :apply

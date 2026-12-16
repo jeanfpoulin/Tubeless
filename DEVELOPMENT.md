@@ -502,6 +502,15 @@ after an out-of-band `rebuild`, a fresh `sqlite3` connection reported `ok` while
 still reported `fts5: checksum mismatch`, and only a restart brought the in-app check back to
 green. This is the main practical reason to repair with the app stopped rather than underneath it.
 
+## Unavailable Videos
+
+Tools → Unavailable (`/unavailable`) lists every media item marked unavailable, across all sources,
+newest first, 50 per page. Each row shows the title, source, status, yt-dlp's reason, when it was
+marked, and a link to the video on YouTube.
+
+- **Replaced** means an alternative video took its place (see `replace_unavailable_media`).
+- **Skipped** means the item was left out, for example under `ignore_unavailable_media`.
+
 ## Adding a Single Video by Link
 
 Each source page has an **Add to queue** box (shown when the source downloads media) for

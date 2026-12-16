@@ -104,6 +104,26 @@ defmodule Pinchflat.Media do
   def get_media_item!(id), do: Repo.get!(MediaItem, id)
 
   @doc """
+  Lists media items marked unavailable (skipped as permanently unavailable, or replaced by
+  an alternative), newest first, one page at a time. Each item has its source preloaded.
+
+  Returns %{items: [%MediaItem{}], total: integer()}
+  """
+  def list_unavailable_media(offset, limit) do
+    base = from(mi in MediaItem, where: not is_nil(mi.unavailable_at))
+
+    items =
+      base
+      |> order_by([mi], desc: mi.unavailable_at, desc: mi.id)
+      |> offset(^offset)
+      |> limit(^limit)
+      |> preload(:source)
+      |> Repo.all()
+
+    %{items: items, total: Repo.aggregate(base, :count, :id)}
+  end
+
+  @doc """
   Creates a media_item.
 
   Returns {:ok, %MediaItem{}} | {:error, %Ecto.Changeset{}}

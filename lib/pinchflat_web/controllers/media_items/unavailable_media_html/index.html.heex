@@ -1,0 +1,79 @@
+<div class="mb-6 flex flex-row items-center justify-between gap-3">
+  <h2 class="ml-4 text-title-md2 font-bold text-white">Unavailable videos</h2>
+  <span class="mr-4 text-sm text-bodydark">{@total} total</span>
+</div>
+
+<div class="mb-6 rounded-xs border border-stroke bg-white px-5 py-5 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5">
+  <p class="text-sm text-bodydark">
+    Videos YouTube no longer plays, such as removed, private, or members-only videos. A
+    <span class="text-success">Replaced</span>
+    video was swapped for a playable match when <span class="font-medium">Replace unavailable media</span>
+    is on. A <span class="text-warning">Skipped</span>
+    video was left out. Newest first.
+  </p>
+</div>
+
+<div
+  :if={@items == []}
+  class="rounded-xs border border-stroke bg-white px-5 py-8 text-center shadow-default dark:border-strokedark dark:bg-boxdark"
+>
+  <p class="text-bodydark">No unavailable videos. Nothing has been skipped as unavailable.</p>
+</div>
+
+<div
+  :if={@items != []}
+  class="overflow-x-auto rounded-xs border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark"
+>
+  <table class="w-full text-left text-sm text-black dark:text-white">
+    <thead class="border-b border-stroke text-bodydark dark:border-strokedark">
+      <tr>
+        <th class="px-4 py-3 font-medium">Title</th>
+        <th class="px-4 py-3 font-medium">Source</th>
+        <th class="px-4 py-3 font-medium">Status</th>
+        <th class="px-4 py-3 font-medium">Reason</th>
+        <th class="px-4 py-3 font-medium">Marked</th>
+        <th class="px-4 py-3 font-medium">Video</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr :for={item <- @items} class="border-b border-stroke last:border-0 dark:border-strokedark">
+        <td class="px-4 py-3">
+          <.link href={~p"/sources/#{item.source_id}/media/#{item.id}"} class="hover:underline">
+            {item.title}
+          </.link>
+        </td>
+        <td class="px-4 py-3">
+          <.link href={~p"/sources/#{item.source_id}"} class="text-bodydark hover:text-white">
+            {item.source.custom_name}
+          </.link>
+        </td>
+        <td class={["px-4 py-3 font-medium", status_class(item)]}>{status_label(item)}</td>
+        <td class="max-w-md px-4 py-3 text-bodydark">{reason_text(item)}</td>
+        <td class="whitespace-nowrap px-4 py-3">
+          <.relative_datetime datetime={item.unavailable_at} />
+        </td>
+        <td class="px-4 py-3">
+          <a
+            :if={item.original_url}
+            href={item.original_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-primary hover:underline"
+          >
+            Open
+          </a>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<nav :if={@total_pages > 1} class="mt-6 flex items-center justify-center gap-4 text-sm">
+  <.link :if={@page > 1} href={~p"/unavailable?page=#{@page - 1}"} class="text-primary hover:underline">
+    Previous
+  </.link>
+  <span class="text-bodydark">Page {@page} of {@total_pages}</span>
+  <.link :if={@page < @total_pages} href={~p"/unavailable?page=#{@page + 1}"} class="text-primary hover:underline">
+    Next
+  </.link>
+</nav>
